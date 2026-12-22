@@ -32,4 +32,15 @@
     <string name="notify_change">Уведомлять о смене провайдера</string>
     <string name="changes">Смена провайдера</string>
     <string name="ping_address">Адрес для пинга (имя или имя:порт)</string>
+    <string name="signal">Сигнал (до роутера или вышки)</string>
+    <string name="signal_value">%1$d из 4 (%2$d дБм)</string>
+    <string name="external_ipv6">Внешний IPv6</string>
+    <string name="local_ipv6">Локальный IPv6</string>
+    <string name="dns">DNS-серверы</string>
+    <string name="share">Поделиться</string>
+    <string name="speed_test">Тест скорости</string>
+    <string name="traffic_warning">Будет расходоваться трафик (до %1$d МБ)</string>
+    <string name="speed_running">Измеряю…</string>
+    <string name="speed_result">Приём %1$.1f Мбит/с, отдача %2$.1f Мбит/с</string>
+    <string name="speed_failed">Не удалось измерить</string>
 </resources>

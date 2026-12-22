@@ -32,4 +32,15 @@
     <string name="notify_change">Notify when the provider changes</string>
     <string name="changes">Provider changed</string>
     <string name="ping_address">Ping address (name or name:port)</string>
+    <string name="signal">Signal (to router or tower)</string>
+    <string name="signal_value">%1$d of 4 (%2$d dBm)</string>
+    <string name="external_ipv6">External IPv6</string>
+    <string name="local_ipv6">Local IPv6</string>
+    <string name="dns">DNS servers</string>
+    <string name="share">Share</string>
+    <string name="speed_test">Speed test</string>
+    <string name="traffic_warning">Uses mobile or Wi-Fi traffic, up to %1$d MB</string>
+    <string name="speed_running">Measuring…</string>
+    <string name="speed_result">Download %1$.1f Mbit/s, upload %2$.1f Mbit/s</string>
+    <string name="speed_failed">Speed test failed</string>
 </resources>

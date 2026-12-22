@@ -23,9 +23,14 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.IOException;
+
 public class MainActivity extends Activity {
     private static final String DEFAULT_HOST = "1.1.1.1";
-    private LinearLayout rows;
+    private LinearLayout rows, more;
+    private TextView speedResult;
+    private Button speed;
+    private String externalIpv6 = "";
     private Button add, ping;
     private TextView pingResult;
     private EditText pingHost;
@@ -45,11 +50,16 @@ public class MainActivity extends Activity {
         rows = new LinearLayout(this);
         rows.setOrientation(LinearLayout.VERTICAL);
         box.addView(rows);
+        more = new LinearLayout(this);
+        more.setOrientation(LinearLayout.VERTICAL);
+        box.addView(more);
 
         button(box, R.string.refresh).setOnClickListener(v -> {
             refresh();
+            details();
             ping();
         });
+        button(box, R.string.share).setOnClickListener(v -> share());
 
         pingResult = text(box, "", 16);
         pingResult.setPadding(0, 24, 0, 0);
@@ -60,6 +70,10 @@ public class MainActivity extends Activity {
         box.addView(pingHost);
         ping = button(box, R.string.ping_again);
         ping.setOnClickListener(v -> ping());
+        speed = button(box, R.string.speed_test);
+        speed.setOnClickListener(v -> speedTest());
+        text(box, getString(R.string.traffic_warning, Speed.DOWN_LIMIT_MB + Speed.UP_LIMIT_MB), 12);
+        speedResult = text(box, "", 16);
         button(box, R.string.history).setOnClickListener(v ->
                 startActivity(new Intent(this, HistoryActivity.class)));
 
@@ -118,7 +132,64 @@ public class MainActivity extends Activity {
                 && getSystemService(NotificationManager.class).areNotificationsEnabled());
         fill();
         refresh();
+        details();
         ping();
+    }
+
+    // Сигнал и DNS читаются сразу, внешний IPv6 приходит следом
+    private void details() {
+        externalIpv6 = "";
+        fillDetails();
+        new Thread(() -> {
+            String ip = Details.externalIpv6();
+            runOnUiThread(() -> {
+                externalIpv6 = ip;
+                fillDetails();
+            });
+        }).start();
+    }
+
+    private void fillDetails() {
+        more.removeAllViews();
+        Details d = Details.read(this);
+        row(more, R.string.signal, d.signal);
+        row(more, R.string.external_ipv6, externalIpv6);
+        row(more, R.string.local_ipv6, d.localIpv6);
+        row(more, R.string.dns, d.dns);
+    }
+
+    private void speedTest() {
+        speed.setEnabled(false);
+        speedResult.setText(R.string.speed_running);
+        new Thread(() -> {
+            String result;
+            try {
+                double down = Speed.download();
+                double up = Speed.upload();
+                result = getString(R.string.speed_result, down, up);
+            } catch (IOException e) {
+                result = getString(R.string.speed_failed);
+            }
+            String done = result;
+            runOnUiThread(() -> {
+                speedResult.setText(done);
+                speed.setEnabled(true);
+            });
+        }).start();
+    }
+
+    // Всё, что сейчас видно в окне, одним текстом
+    private void share() {
+        StringBuilder all = new StringBuilder();
+        for (LinearLayout part : new LinearLayout[]{rows, more}) {
+            for (int i = 0; i < part.getChildCount(); i++) {
+                all.append(((TextView) part.getChildAt(i)).getText()).append('\n');
+            }
+        }
+        all.append(pingResult.getText()).append('\n').append(speedResult.getText());
+        Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain")
+                .putExtra(Intent.EXTRA_TEXT, all.toString().trim());
+        startActivity(Intent.createChooser(send, getString(R.string.share)));
     }
 
     private void setNotify(boolean on) {
@@ -186,13 +257,13 @@ public class MainActivity extends Activity {
         TextView title = text(rows, p.getString("name", "…"), 28);
         String domain = p.getString("domain", "");
         if (Info.validDomain(domain)) link(title, domain);
-        row(R.string.provider, p.getString("isp", ""));
-        row(R.string.external_ip, p.getString("ip", ""));
-        row(R.string.local_ip, p.getString("localIp", ""));
-        row(R.string.connection, p.getString("type", ""));
-        row(R.string.asn, p.getString("asn", ""));
-        row(R.string.place, p.getString("place", ""));
-        row(R.string.updated, p.getString("time", ""));
+        row(rows, R.string.provider, p.getString("isp", ""));
+        row(rows, R.string.external_ip, p.getString("ip", ""));
+        row(rows, R.string.local_ip, p.getString("localIp", ""));
+        row(rows, R.string.connection, p.getString("type", ""));
+        row(rows, R.string.asn, p.getString("asn", ""));
+        row(rows, R.string.place, p.getString("place", ""));
+        row(rows, R.string.updated, p.getString("time", ""));
         if ("VPN".equals(p.getString("type", ""))) {
             text(rows, getString(R.string.vpn_hint), 13).setPadding(0, 24, 0, 0);
         }
@@ -211,10 +282,10 @@ public class MainActivity extends Activity {
         });
     }
 
-    private void row(int label, String value) {
+    private void row(LinearLayout parent, int label, String value) {
         if (value.isEmpty()) return;
-        text(rows, getString(label), 12).setPadding(0, 24, 0, 0);
-        text(rows, value, 18).setTextIsSelectable(true); // чтобы скопировать IP
+        text(parent, getString(label), 12).setPadding(0, 24, 0, 0);
+        text(parent, value, 18).setTextIsSelectable(true); // чтобы скопировать IP
     }
 
     private TextView text(LinearLayout parent, String value, int size) {
