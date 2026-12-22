@@ -76,8 +76,10 @@ public class NetWidget extends AppWidgetProvider {
                 Network network = cm.getActiveNetwork();
                 NetworkCapabilities n = cm.getNetworkCapabilities(network);
                 if (n == null) {
+                    if (number != latest.get()) return;
+                    History.offline(c);
                     Info.clear(c, c.getString(R.string.no_network));
-                    show(c, c.getString(R.string.no_network), "", 0, null);
+                    show(c, c.getString(R.string.no_network), "", 0, null, R.drawable.ic_offline);
                     return;
                 }
                 int type = R.drawable.ic_net;
@@ -93,18 +95,27 @@ public class NetWidget extends AppWidgetProvider {
                     typeName = c.getString(R.string.mobile);
                 }
                 Info info = lookup(c);
+                // Сервисы не ответили: проверяем, есть ли вообще связь
+                boolean offline = info.ip.isEmpty() && !Net.online();
                 if (number != latest.get()) return; // сеть уже сменилась
-                info.name = shortName(info.isp, info.domain);
+                if (offline) info.isp = "";
+                info.name = offline ? c.getString(R.string.offline)
+                        : shortName(info.isp, info.domain);
                 info.type = typeName;
                 info.localIp = localIp(cm.getLinkProperties(network));
                 info.time = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date());
                 Bitmap icon = favicon(info.domain);
                 if (number != latest.get()) return;
                 info.save(c);
-                show(c, info.name, info.time, type, icon);
+                if (offline) History.offline(c);
+                else if (!info.ip.isEmpty()) {
+                    History.provider(c, info.name, info.asn, "VPN".equals(typeName));
+                }
+                show(c, info.name, info.time, type, icon,
+                        offline ? R.drawable.ic_offline : R.drawable.ic_net);
             } catch (Exception e) {
                 Info.clear(c, c.getString(R.string.error));
-                show(c, c.getString(R.string.error), "", 0, null);
+                show(c, c.getString(R.string.error), "", 0, null, R.drawable.ic_net);
             } finally {
                 result.finish();
             }
@@ -170,7 +181,7 @@ public class NetWidget extends AppWidgetProvider {
 
     // Значок сайта провайдера: сервис Google, затем сам сайт
     private Bitmap favicon(String domain) {
-        if (!domain.matches("[A-Za-z0-9.-]+\\.[A-Za-z0-9-]+")) return null;
+        if (!Info.validDomain(domain)) return null;
         String[] urls = {
                 "https://www.google.com/s2/favicons?sz=64&domain=" + domain,
                 "https://" + domain + "/favicon.ico"
@@ -208,14 +219,19 @@ public class NetWidget extends AppWidgetProvider {
         }
     }
 
-    private void show(Context c, String title, String subtitle, int type, Bitmap icon) {
+    private void show(Context c, String title, String subtitle, int type, Bitmap icon,
+                      int fallback) {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget);
+        // Значок задаётся всегда: лаунчер может сохранить прежний
         if (icon != null) v.setImageViewBitmap(R.id.icon, icon);
+        else v.setImageViewResource(R.id.icon, fallback);
         v.setTextViewText(R.id.provider, title);
         v.setTextViewText(R.id.info, subtitle);
         if (type != 0) {
             v.setImageViewResource(R.id.type, type);
             v.setViewVisibility(R.id.type, View.VISIBLE);
+        } else {
+            v.setViewVisibility(R.id.type, View.GONE);
         }
         v.setOnClickPendingIntent(R.id.root, PendingIntent.getActivity(c, 0,
                 new Intent(c, MainActivity.class),

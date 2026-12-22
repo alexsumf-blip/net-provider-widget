@@ -21,4 +21,14 @@
     <string name="place">Location by IP</string>
     <string name="updated">Updated</string>
     <string name="vpn_hint">VPN is on, so this is the provider of the VPN server. To see your own provider, exclude this app from the VPN (split tunneling).</string>
+    <string name="offline">Offline</string>
+    <string name="ping">Ping: %1$s</string>
+    <string name="ping_result">%1$d ms (%2$d–%3$d), lost %4$d of 4</string>
+    <string name="no_answer">no answer</string>
+    <string name="ping_again">Check ping again</string>
+    <string name="history">Switching history</string>
+    <string name="history_empty">No switches yet</string>
+    <string name="clear_history">Clear history</string>
+    <string name="notify_change">Notify when the provider changes</string>
+    <string name="changes">Provider changed</string>
 </resources>

@@ -1,15 +1,22 @@
 package com.example.netwidget;
 
+import android.Manifest;
 import android.app.Activity;
+import android.app.NotificationManager;
+import android.content.ActivityNotFoundException;
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.graphics.Paint;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.Gravity;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -18,7 +25,10 @@ import android.widget.Toast;
 
 public class MainActivity extends Activity {
     private LinearLayout rows;
-    private Button add;
+    private Button add, ping;
+    private TextView pingResult;
+    private CheckBox notify;
+    private boolean pinging;
 
     private final SharedPreferences.OnSharedPreferenceChangeListener listener =
             (prefs, key) -> fill();
@@ -34,7 +44,22 @@ public class MainActivity extends Activity {
         rows.setOrientation(LinearLayout.VERTICAL);
         box.addView(rows);
 
-        button(box, R.string.refresh).setOnClickListener(v -> refresh());
+        button(box, R.string.refresh).setOnClickListener(v -> {
+            refresh();
+            ping();
+        });
+
+        pingResult = text(box, "", 16);
+        pingResult.setPadding(0, 24, 0, 0);
+        ping = button(box, R.string.ping_again);
+        ping.setOnClickListener(v -> ping());
+        button(box, R.string.history).setOnClickListener(v ->
+                startActivity(new Intent(this, HistoryActivity.class)));
+
+        notify = new CheckBox(this);
+        notify.setText(R.string.notify_change);
+        box.addView(notify);
+        notify.setOnClickListener(v -> setNotify(notify.isChecked()));
 
         text(box, getString(R.string.interval), 14).setPadding(0, 48, 0, 0);
         EditText minutes = new EditText(this);
@@ -82,8 +107,55 @@ public class MainActivity extends Activity {
                 && getSystemService(AppWidgetManager.class).isRequestPinAppWidgetSupported()
                 ? Button.VISIBLE : Button.GONE);
         NetService.start(this);
+        notify.setChecked(Info.prefs(this).getBoolean("notify", false)
+                && getSystemService(NotificationManager.class).areNotificationsEnabled());
         fill();
         refresh();
+        ping();
+    }
+
+    private void setNotify(boolean on) {
+        Info.prefs(this).edit().putBoolean("notify", on).apply();
+        if (on && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        if (results.length > 0 && results[0] != PackageManager.PERMISSION_GRANTED) {
+            notify.setChecked(false);
+            setNotify(false);
+        }
+    }
+
+    // Короткая проверка: четыре соединения с 1.1.1.1
+    private void ping() {
+        if (pinging) return;
+        pinging = true;
+        ping.setEnabled(false);
+        pingResult.setText(getString(R.string.ping, "…"));
+        new Thread(() -> {
+            long sum = 0, min = Long.MAX_VALUE, max = 0;
+            int ok = 0;
+            for (int i = 0; i < 4; i++) {
+                long ms = Net.connectTime("1.1.1.1", 1500);
+                if (ms < 0) continue;
+                ok++;
+                sum += ms;
+                min = Math.min(min, ms);
+                max = Math.max(max, ms);
+            }
+            String result = ok == 0 ? getString(R.string.no_answer)
+                    : getString(R.string.ping_result, sum / ok, min, max, 4 - ok);
+            runOnUiThread(() -> {
+                pingResult.setText(getString(R.string.ping, result));
+                ping.setEnabled(true);
+                pinging = false;
+            });
+        }).start();
     }
 
     @Override
@@ -99,7 +171,9 @@ public class MainActivity extends Activity {
     private void fill() {
         rows.removeAllViews();
         SharedPreferences p = Info.prefs(this);
-        text(rows, p.getString("name", "…"), 28);
+        TextView title = text(rows, p.getString("name", "…"), 28);
+        String domain = p.getString("domain", "");
+        if (Info.validDomain(domain)) link(title, domain);
         row(R.string.provider, p.getString("isp", ""));
         row(R.string.external_ip, p.getString("ip", ""));
         row(R.string.local_ip, p.getString("localIp", ""));
@@ -110,6 +184,18 @@ public class MainActivity extends Activity {
         if ("VPN".equals(p.getString("type", ""))) {
             text(rows, getString(R.string.vpn_hint), 13).setPadding(0, 24, 0, 0);
         }
+    }
+
+    // Название провайдера открывает его сайт
+    private void link(TextView view, String domain) {
+        view.setPaintFlags(view.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
+        view.setTextColor(view.getLinkTextColors());
+        view.setOnClickListener(v -> {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://" + domain)));
+            } catch (ActivityNotFoundException ignored) {
+            }
+        });
     }
 
     private void row(int label, String value) {

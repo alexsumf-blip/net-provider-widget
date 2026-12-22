@@ -21,4 +21,14 @@
     <string name="place">Местоположение по IP</string>
     <string name="updated">Обновлено</string>
     <string name="vpn_hint">Включён VPN, поэтому показан провайдер VPN-сервера. Чтобы видеть своего, исключите это приложение из VPN (раздельное туннелирование).</string>
+    <string name="offline">Нет связи</string>
+    <string name="ping">Пинг: %1$s</string>
+    <string name="ping_result">%1$d мс (%2$d–%3$d), потеряно %4$d из 4</string>
+    <string name="no_answer">нет ответа</string>
+    <string name="ping_again">Повторить пинг</string>
+    <string name="history">История переключений</string>
+    <string name="history_empty">Переключений пока не было</string>
+    <string name="clear_history">Очистить историю</string>
+    <string name="notify_change">Уведомлять о смене провайдера</string>
+    <string name="changes">Смена провайдера</string>
 </resources>

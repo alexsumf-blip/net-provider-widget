@@ -15,6 +15,7 @@ class Info {
     void save(Context c) {
         prefs(c).edit()
                 .putString("name", name).putString("isp", isp).putString("asn", asn)
+                .putString("domain", domain)
                 .putString("ip", ip).putString("place", place).putString("localIp", localIp)
                 .putString("type", type).putString("time", time)
                 .apply();
@@ -24,6 +25,11 @@ class Info {
         Info info = new Info();
         info.name = message;
         info.save(c);
+    }
+
+    // Домен приходит от внешнего сервиса, поэтому проверяем его перед использованием
+    static boolean validDomain(String domain) {
+        return domain.matches("[A-Za-z0-9.-]+\\.[A-Za-z0-9-]+");
     }
 
     // Через сколько минут после обновления проверять снова, 0 = не проверять
