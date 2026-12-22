@@ -1,7 +1,14 @@
 <resources>
-    <string name="app_name">Мой провайдер</string>
-    <string name="help">Виджет показывает провайдера, через которого сейчас идёт интернет. Нажмите на виджет, чтобы обновить.</string>
-    <string name="add_widget">Добавить виджет</string>
-    <string name="provider">Провайдер</string>
-    <string name="widget_description">Текущий интернет-провайдер</string>
+    <string name="app_name">My Provider</string>
+    <string name="help">The widget shows which provider your internet is currently coming from. Tap the widget to refresh.</string>
+    <string name="add_widget">Add widget</string>
+    <string name="provider">Provider</string>
+    <string name="widget_description">Current internet provider</string>
+    <string name="updating">updating</string>
+    <string name="no_network">No network</string>
+    <string name="error">Error</string>
+    <string name="tap_again">tap to retry</string>
+    <string name="unknown">Unknown</string>
+    <string name="mobile">Mobile</string>
+    <string name="network">Network</string>
 </resources>

@@ -29,7 +29,12 @@ public class NetWidget extends AppWidgetProvider {
     public void onReceive(Context c, Intent i) {
         String a = i.getAction();
         if (REFRESH.equals(a) || NET.equals(a)) update(c, NET.equals(a));
-        else super.onReceive(c, i);
+        else if (Intent.ACTION_LOCALE_CHANGED.equals(a)) {
+            // Сменили язык системы: перерисовать, если виджет добавлен
+            int[] ids = AppWidgetManager.getInstance(c)
+                    .getAppWidgetIds(new ComponentName(c, NetWidget.class));
+            if (ids.length > 0) update(c, false);
+        } else super.onReceive(c, i);
     }
 
     @Override
@@ -63,30 +68,30 @@ public class NetWidget extends AppWidgetProvider {
         PendingResult result = goAsync();
         new Thread(() -> {
             try {
-                show(c, "…", "обновляю");
+                show(c, "…", c.getString(R.string.updating));
                 if (wait) Thread.sleep(2000); // ждём, пока сеть заработает
                 ConnectivityManager cm = c.getSystemService(ConnectivityManager.class);
                 NetworkCapabilities n = cm.getNetworkCapabilities(cm.getActiveNetwork());
                 if (n == null) {
-                    show(c, "Нет сети", "");
+                    show(c, c.getString(R.string.no_network), "");
                     return;
                 }
                 String type = n.hasTransport(NetworkCapabilities.TRANSPORT_VPN) ? "VPN"
                         : n.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ? "Wi-Fi"
-                        : n.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ? "Мобильная"
-                        : "Сеть";
-                String provider = lookup();
+                        : n.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ? c.getString(R.string.mobile)
+                        : c.getString(R.string.network);
+                String provider = lookup(c);
                 String time = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date());
                 show(c, provider, type + " · " + time);
             } catch (Exception e) {
-                show(c, "Ошибка", "нажмите ещё раз");
+                show(c, c.getString(R.string.error), c.getString(R.string.tap_again));
             } finally {
                 result.finish();
             }
         }).start();
     }
 
-    private String lookup() {
+    private String lookup(Context c) {
         try {
             return get("https://ipwho.is/").getJSONObject("connection").getString("isp");
         } catch (Exception first) {
@@ -94,7 +99,7 @@ public class NetWidget extends AppWidgetProvider {
                 return get("https://ipinfo.io/json").getString("org")
                         .replaceFirst("^AS\\d+ ", "");
             } catch (Exception second) {
-                return "Не определён";
+                return c.getString(R.string.unknown);
             }
         }
     }
