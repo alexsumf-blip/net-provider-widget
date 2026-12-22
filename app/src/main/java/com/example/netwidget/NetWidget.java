@@ -10,6 +10,7 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.net.ConnectivityManager;
 import android.net.NetworkCapabilities;
+import android.view.View;
 import android.widget.RemoteViews;
 
 import org.json.JSONObject;
@@ -73,18 +74,17 @@ public class NetWidget extends AppWidgetProvider {
                     show(c, c.getString(R.string.no_network), "");
                     return;
                 }
-                String type = n.hasTransport(NetworkCapabilities.TRANSPORT_VPN) ? "VPN"
-                        : n.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ? "Wi-Fi"
-                        : n.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ? c.getString(R.string.mobile)
-                        : c.getString(R.string.network);
+                int type = n.hasTransport(NetworkCapabilities.TRANSPORT_VPN) ? R.drawable.ic_vpn
+                        : n.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ? R.drawable.ic_wifi
+                        : n.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ? R.drawable.ic_cell
+                        : R.drawable.ic_net;
                 String[] provider = lookup(c); // название и домен
                 if (number != latest.get()) return; // сеть уже сменилась
                 String name = shortName(provider[0], provider[1]);
                 String time = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date());
-                String info = type + " · " + time;
-                show(c, name, info); // сначала текст, чтобы не ждать значок
+                show(c, name, time, type, null); // сначала текст, чтобы не ждать значок
                 Bitmap icon = favicon(provider[1]);
-                if (icon != null && number == latest.get()) show(c, name, info, icon);
+                if (icon != null && number == latest.get()) show(c, name, time, type, icon);
             } catch (Exception e) {
                 show(c, c.getString(R.string.error), c.getString(R.string.tap_again));
             } finally {
@@ -165,14 +165,18 @@ public class NetWidget extends AppWidgetProvider {
     }
 
     private void show(Context c, String title, String subtitle) {
-        show(c, title, subtitle, null);
+        show(c, title, subtitle, 0, null);
     }
 
-    private void show(Context c, String title, String subtitle, Bitmap icon) {
+    private void show(Context c, String title, String subtitle, int type, Bitmap icon) {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget);
         if (icon != null) v.setImageViewBitmap(R.id.icon, icon);
         v.setTextViewText(R.id.provider, title);
         v.setTextViewText(R.id.info, subtitle);
+        if (type != 0) {
+            v.setImageViewResource(R.id.type, type);
+            v.setViewVisibility(R.id.type, View.VISIBLE);
+        }
         v.setOnClickPendingIntent(R.id.root, PendingIntent.getBroadcast(c, 0,
                 new Intent(c, NetWidget.class).setAction(REFRESH),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
