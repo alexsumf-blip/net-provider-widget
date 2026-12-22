@@ -4,4 +4,5 @@
     <color name="text_second">#BBBBBB</color>
     <color name="accent_value">#8AB4F8</color>
     <color name="divider">#4DFFFFFF</color>
+    <color name="widget_outline">#202124</color>
 </resources>

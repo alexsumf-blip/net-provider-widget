@@ -5,4 +5,5 @@
     <color name="text_second">#5F6368</color>
     <color name="accent_value">#0B57D0</color>
     <color name="divider">#33000000</color>
+    <color name="widget_outline">#FFFFFF</color>
 </resources>

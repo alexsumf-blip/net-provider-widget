@@ -8,6 +8,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
 import android.net.ConnectivityManager;
 import android.net.LinkAddress;
 import android.net.LinkProperties;
@@ -33,6 +36,14 @@ public class NetWidget extends AppWidgetProvider {
     static final String NET = "netwidget.NET";
     // Номер последнего обновления, чтобы старый ответ не затёр новый
     private static final AtomicInteger latest = new AtomicInteger();
+
+    // Подписи и значок подключения вместе с копиями для обводки
+    private static final int[] TITLE = {R.id.provider_o1, R.id.provider_o2,
+            R.id.provider_o3, R.id.provider_o4, R.id.provider};
+    private static final int[] SUBTITLE = {R.id.info_o1, R.id.info_o2,
+            R.id.info_o3, R.id.info_o4, R.id.info};
+    private static final int[] TYPE = {R.id.type_o1, R.id.type_o2,
+            R.id.type_o3, R.id.type_o4, R.id.type};
 
     @Override
     public void onReceive(Context c, Intent i) {
@@ -179,27 +190,43 @@ public class NetWidget extends AppWidgetProvider {
         return name.isEmpty() ? isp : name;
     }
 
-    // Значок сайта провайдера: сервис Google, затем сам сайт
+    // Значок сайта провайдера: берём самый крупный из доступных
     private Bitmap favicon(String domain) {
         if (!Info.validDomain(domain)) return null;
         String[] urls = {
-                "https://www.google.com/s2/favicons?sz=64&domain=" + domain,
+                "https://www.google.com/s2/favicons?sz=256&domain=" + domain,
+                "https://" + domain + "/apple-touch-icon.png",
                 "https://" + domain + "/favicon.ico"
         };
+        Bitmap best = null;
         for (String url : urls) {
             try {
                 HttpURLConnection h = open(url);
                 try (InputStream in = h.getInputStream()) {
                     Bitmap b = BitmapFactory.decodeStream(in);
-                    // большие картинки не помещаются в RemoteViews
-                    if (b != null) return Bitmap.createScaledBitmap(b, 96, 96, true);
+                    if (b != null && (best == null || b.getWidth() > best.getWidth())) best = b;
                 } finally {
                     h.disconnect();
                 }
             } catch (Exception ignored) {
             }
+            if (best != null && best.getWidth() >= 96) break;
         }
-        return null;
+        return best == null ? null : fit(best);
+    }
+
+    // Крупный значок занимает всю ячейку, мелкий увеличиваем не больше чем
+    // вчетверо и ставим по центру, чтобы он не расплывался
+    private static Bitmap fit(Bitmap source) {
+        int size = 192; // большие картинки не помещаются в RemoteViews
+        float scale = Math.min(4f, (float) size / Math.max(source.getWidth(), source.getHeight()));
+        float width = source.getWidth() * scale, height = source.getHeight() * scale;
+        Bitmap result = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        new Canvas(result).drawBitmap(source, null,
+                new RectF((size - width) / 2, (size - height) / 2,
+                        (size + width) / 2, (size + height) / 2),
+                new Paint(Paint.FILTER_BITMAP_FLAG));
+        return result;
     }
 
     private HttpURLConnection open(String url) throws Exception {
@@ -225,13 +252,11 @@ public class NetWidget extends AppWidgetProvider {
         // Значок задаётся всегда: лаунчер может сохранить прежний
         if (icon != null) v.setImageViewBitmap(R.id.icon, icon);
         else v.setImageViewResource(R.id.icon, fallback);
-        v.setTextViewText(R.id.provider, title);
-        v.setTextViewText(R.id.info, subtitle);
-        if (type != 0) {
-            v.setImageViewResource(R.id.type, type);
-            v.setViewVisibility(R.id.type, View.VISIBLE);
-        } else {
-            v.setViewVisibility(R.id.type, View.GONE);
+        for (int id : TITLE) v.setTextViewText(id, title);
+        for (int id : SUBTITLE) v.setTextViewText(id, subtitle);
+        for (int id : TYPE) {
+            if (type != 0) v.setImageViewResource(id, type);
+            v.setViewVisibility(id, type != 0 ? View.VISIBLE : View.GONE);
         }
         v.setOnClickPendingIntent(R.id.root, PendingIntent.getActivity(c, 0,
                 new Intent(c, MainActivity.class),
