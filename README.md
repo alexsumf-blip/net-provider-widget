@@ -24,6 +24,24 @@
 **Build → Build App Bundle(s) / APK(s) → Build APK(s)** (в новых версиях: **Build → Generate App Bundles or APKs**).
 Файл появится в `app/build/outputs/apk/debug/app-debug.apk`.
 
+## Подпись
+
+Android ставит обновление поверх приложения, только если оно подписано тем же ключом. Чтобы ключ не зависел от компьютера, создайте свой:
+
+1. **Build → Generate Signed App Bundle / APK → APK → Create new**. Сохраните файл как `release.jks` в корне проекта, задайте пароли и alias. Окно подписи после этого можно закрыть.
+2. Создайте в корне проекта файл `keystore.properties`:
+
+```
+storeFile=release.jks
+storePassword=ваш_пароль
+keyAlias=ваш_alias
+keyPassword=ваш_пароль_ключа
+```
+
+3. Нажмите **Sync Project with Gradle Files**. Теперь обе сборки, debug и release, подписываются этим ключом.
+
+Если приложение уже стоит с другой подписью, один раз удалите его. Сохраните копию `release.jks` и паролей в надёжном месте и не добавляйте их в Git. Перед выпуском новой версии увеличивайте `versionCode` в `app/build.gradle`.
+
 ## Как это работает
 
 Провайдер определяется по внешнему IP через [ipwho.is](https://ipwho.is), запасной сервис — [ipinfo.io](https://ipinfo.io). Значок провайдера загружается по его домену из сервиса значков Google, запасной вариант — favicon с сайта провайдера. Эти сервисы видят ваш IP-адрес; у них есть свои лимиты и условия использования.

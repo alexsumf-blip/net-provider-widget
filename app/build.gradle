@@ -2,6 +2,11 @@ plugins {
     id 'com.android.application'
 }
 
+// Ключ подписи хранится вне репозитория, см. README
+def keyFile = rootProject.file('keystore.properties')
+def keys = new Properties()
+if (keyFile.exists()) keyFile.withInputStream { keys.load(it) }
+
 android {
     namespace 'com.example.netwidget'
     compileSdk 35
@@ -12,6 +17,20 @@ android {
         targetSdk 35
         versionCode 2
         versionName '1.1'
+    }
+    if (keyFile.exists()) {
+        signingConfigs {
+            own {
+                storeFile rootProject.file(keys['storeFile'])
+                storePassword keys['storePassword']
+                keyAlias keys['keyAlias']
+                keyPassword keys['keyPassword']
+            }
+        }
+        buildTypes {
+            debug { signingConfig signingConfigs.own }
+            release { signingConfig signingConfigs.own }
+        }
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
