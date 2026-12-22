@@ -2,6 +2,7 @@ package com.example.netwidget;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.ActivityNotFoundException;
 import android.appwidget.AppWidgetManager;
@@ -14,6 +15,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.graphics.Typeface;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
@@ -131,6 +133,9 @@ public class MainActivity extends Activity {
         status.setText(R.string.status_show);
         box.addView(status);
         status.setOnClickListener(v -> setStatus(status.isChecked()));
+
+        button(box, R.string.hide_watching).setOnClickListener(v -> openWatchingSettings());
+        text(box, getString(R.string.hide_watching_hint), 13);
 
         text(box, getString(R.string.interval), 14).setPadding(0, 24, 0, 0);
         EditText minutes = new EditText(this);
@@ -343,6 +348,20 @@ public class MainActivity extends Activity {
         Info.prefs(this).edit().putBoolean("status", on).apply();
         if (NetService.needed(this)) NetService.start(this);
         else stopService(new Intent(this, NetService.class));
+    }
+
+    // Системные настройки именно этой категории уведомлений
+    private void openWatchingSettings() {
+        // Категории может ещё не быть, если служба не запускалась
+        getSystemService(NotificationManager.class).createNotificationChannel(
+                new NotificationChannel("watch", getString(R.string.watching),
+                        NotificationManager.IMPORTANCE_MIN));
+        try {
+            startActivity(new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())
+                    .putExtra(Settings.EXTRA_CHANNEL_ID, "watch"));
+        } catch (ActivityNotFoundException ignored) {
+        }
     }
 
     private void setNotify(boolean on) {

@@ -55,4 +55,6 @@
     <string name="beep_change">Звукове сповіщення про зміну провайдера</string>
     <string name="status_show">Провайдер постійно в шторці</string>
     <string name="status_channel">Поточний провайдер</string>
+    <string name="hide_watching">Прибрати службове сповіщення</string>
+    <string name="hide_watching_hint">Відкриє налаштування Android для категорії «Стежу за мережею». Вимкніть лише її: віджет працюватиме далі, а сповіщення про зміну провайдера та провайдер у шторці залишаться.</string>
 </resources>

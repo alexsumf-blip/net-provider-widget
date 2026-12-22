@@ -55,4 +55,6 @@
     <string name="beep_change">Sound alert when the provider changes</string>
     <string name="status_show">Keep the provider in the notification shade</string>
     <string name="status_channel">Current provider</string>
+    <string name="hide_watching">Hide the service notification</string>
+    <string name="hide_watching_hint">Opens the Android settings of the “Watching the network” category. Turn off only that category: the widget keeps working, and provider change alerts and the provider in the shade stay on.</string>
 </resources>
