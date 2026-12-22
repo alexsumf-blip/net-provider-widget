@@ -52,7 +52,7 @@
     <string name="server_auto">Cloudflare (найближчий)</string>
     <string name="server_custom">Своя адреса…</string>
     <string name="server_hint">адреса сервера LibreSpeed</string>
-    <string name="beep_change">Пікати при зміні провайдера</string>
+    <string name="beep_change">Звуковий сигнал при зміні провайдера</string>
     <string name="status_show">Провайдер постійно в шторці</string>
     <string name="status_channel">Поточний провайдер</string>
 </resources>

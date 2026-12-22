@@ -52,7 +52,7 @@
     <string name="server_auto">Cloudflare (nearest)</string>
     <string name="server_custom">Own address…</string>
     <string name="server_hint">LibreSpeed server address</string>
-    <string name="beep_change">Beep when the provider changes</string>
+    <string name="beep_change">Sound when the provider changes</string>
     <string name="status_show">Keep the provider in the notification shade</string>
     <string name="status_channel">Current provider</string>
 </resources>
