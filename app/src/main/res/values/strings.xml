@@ -1,15 +1,24 @@
 <resources>
     <string name="app_name">My Provider</string>
-    <string name="help">The widget shows which provider your internet is currently coming from. Tap the widget to refresh.</string>
     <string name="add_widget">Add widget</string>
     <string name="provider">Provider</string>
     <string name="widget_description">Current internet provider</string>
-    <string name="updating">updating</string>
     <string name="no_network">No network</string>
     <string name="error">Error</string>
-    <string name="tap_again">tap to retry</string>
     <string name="unknown">Unknown</string>
     <string name="mobile">Mobile</string>
     <string name="network">Network</string>
     <string name="watching">Watching the network</string>
+    <string name="help">Tap the widget to open this screen. The network is checked on every system event and again after the interval above.</string>
+    <string name="refresh">Refresh</string>
+    <string name="interval">Check again after the last update, minutes (0 = off)</string>
+    <string name="save">Save</string>
+    <string name="saved">Saved</string>
+    <string name="external_ip">External IP</string>
+    <string name="local_ip">Local IP</string>
+    <string name="connection">Connection</string>
+    <string name="asn">Autonomous system (ASN)</string>
+    <string name="place">Location by IP</string>
+    <string name="updated">Updated</string>
+    <string name="vpn_hint">VPN is on, so this is the provider of the VPN server. To see your own provider, exclude this app from the VPN (split tunneling).</string>
 </resources>

@@ -1,15 +1,24 @@
 <resources>
     <string name="app_name">Мой провайдер</string>
-    <string name="help">Виджет показывает провайдера, через которого сейчас идёт интернет. Нажмите на виджет, чтобы обновить.</string>
     <string name="add_widget">Добавить виджет</string>
     <string name="provider">Провайдер</string>
     <string name="widget_description">Текущий интернет-провайдер</string>
-    <string name="updating">обновляю</string>
     <string name="no_network">Нет сети</string>
     <string name="error">Ошибка</string>
-    <string name="tap_again">нажмите ещё раз</string>
     <string name="unknown">Не определён</string>
     <string name="mobile">Мобильная</string>
     <string name="network">Сеть</string>
     <string name="watching">Слежу за сетью</string>
+    <string name="help">Нажмите на виджет, чтобы открыть это окно. Сеть проверяется при каждом системном событии и ещё раз через заданный интервал.</string>
+    <string name="refresh">Обновить</string>
+    <string name="interval">Проверять снова после последнего обновления, минут (0 = выкл.)</string>
+    <string name="save">Сохранить</string>
+    <string name="saved">Сохранено</string>
+    <string name="external_ip">Внешний IP</string>
+    <string name="local_ip">Локальный IP</string>
+    <string name="connection">Подключение</string>
+    <string name="asn">Автономная система (ASN)</string>
+    <string name="place">Местоположение по IP</string>
+    <string name="updated">Обновлено</string>
+    <string name="vpn_hint">Включён VPN, поэтому показан провайдер VPN-сервера. Чтобы видеть своего, исключите это приложение из VPN (раздельное туннелирование).</string>
 </resources>

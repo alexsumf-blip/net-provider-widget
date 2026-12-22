@@ -9,6 +9,9 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.net.ConnectivityManager;
+import android.net.LinkAddress;
+import android.net.LinkProperties;
+import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.view.View;
 import android.widget.RemoteViews;
@@ -17,6 +20,7 @@ import org.json.JSONObject;
 
 import java.io.InputStream;
 import java.net.HttpURLConnection;
+import java.net.Inet4Address;
 import java.net.URL;
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -25,7 +29,7 @@ import java.util.Scanner;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class NetWidget extends AppWidgetProvider {
-    private static final String REFRESH = "netwidget.REFRESH";
+    static final String REFRESH = "netwidget.REFRESH";
     static final String NET = "netwidget.NET";
     // Номер последнего обновления, чтобы старый ответ не затёр новый
     private static final AtomicInteger latest = new AtomicInteger();
@@ -64,47 +68,87 @@ public class NetWidget extends AppWidgetProvider {
     private void update(Context c, boolean wait) {
         PendingResult result = goAsync();
         int number = latest.incrementAndGet();
+        NetService.markUpdated(); // таймер отсчитывается от этого момента
         new Thread(() -> {
             try {
-                show(c, "…", c.getString(R.string.updating));
                 if (wait) Thread.sleep(1000); // ждём, пока сеть заработает
                 ConnectivityManager cm = c.getSystemService(ConnectivityManager.class);
-                NetworkCapabilities n = cm.getNetworkCapabilities(cm.getActiveNetwork());
+                Network network = cm.getActiveNetwork();
+                NetworkCapabilities n = cm.getNetworkCapabilities(network);
                 if (n == null) {
-                    show(c, c.getString(R.string.no_network), "");
+                    Info.clear(c, c.getString(R.string.no_network));
+                    show(c, c.getString(R.string.no_network), "", 0, null);
                     return;
                 }
-                int type = n.hasTransport(NetworkCapabilities.TRANSPORT_VPN) ? R.drawable.ic_vpn
-                        : n.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ? R.drawable.ic_wifi
-                        : n.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ? R.drawable.ic_cell
-                        : R.drawable.ic_net;
-                String[] provider = lookup(c); // название и домен
+                int type = R.drawable.ic_net;
+                String typeName = c.getString(R.string.network);
+                if (n.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
+                    type = R.drawable.ic_vpn;
+                    typeName = "VPN";
+                } else if (n.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+                    type = R.drawable.ic_wifi;
+                    typeName = "Wi-Fi";
+                } else if (n.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) {
+                    type = R.drawable.ic_cell;
+                    typeName = c.getString(R.string.mobile);
+                }
+                Info info = lookup(c);
                 if (number != latest.get()) return; // сеть уже сменилась
-                String name = shortName(provider[0], provider[1]);
-                String time = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date());
-                show(c, name, time, type, null); // сначала текст, чтобы не ждать значок
-                Bitmap icon = favicon(provider[1]);
-                if (icon != null && number == latest.get()) show(c, name, time, type, icon);
+                info.name = shortName(info.isp, info.domain);
+                info.type = typeName;
+                info.localIp = localIp(cm.getLinkProperties(network));
+                info.time = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date());
+                Bitmap icon = favicon(info.domain);
+                if (number != latest.get()) return;
+                info.save(c);
+                show(c, info.name, info.time, type, icon);
             } catch (Exception e) {
-                show(c, c.getString(R.string.error), c.getString(R.string.tap_again));
+                Info.clear(c, c.getString(R.string.error));
+                show(c, c.getString(R.string.error), "", 0, null);
             } finally {
                 result.finish();
             }
         }).start();
     }
 
-    private String[] lookup(Context c) {
-        try {
-            JSONObject info = get("https://ipwho.is/").getJSONObject("connection");
-            return new String[]{info.getString("isp"), info.optString("domain")};
-        } catch (Exception first) {
-            try { // запасной сервис, домен не отдаёт
-                return new String[]{get("https://ipinfo.io/json").getString("org")
-                        .replaceFirst("^AS\\d+ ", ""), ""};
-            } catch (Exception second) {
-                return new String[]{c.getString(R.string.unknown), ""};
+    private static String localIp(LinkProperties link) {
+        if (link != null) {
+            for (LinkAddress address : link.getLinkAddresses()) {
+                if (address.getAddress() instanceof Inet4Address) {
+                    return address.getAddress().getHostAddress();
+                }
             }
         }
+        return "";
+    }
+
+    private Info lookup(Context c) {
+        Info info = new Info();
+        try {
+            JSONObject json = get("https://ipwho.is/");
+            JSONObject connection = json.getJSONObject("connection");
+            info.isp = connection.getString("isp");
+            info.domain = connection.optString("domain");
+            info.asn = connection.optString("asn");
+            info.ip = json.optString("ip");
+            info.place = place(json.optString("city"), json.optString("country"));
+        } catch (Exception first) {
+            try { // запасной сервис, домен не отдаёт
+                JSONObject json = get("https://ipinfo.io/json");
+                String org = json.getString("org"); // "AS123 Название"
+                info.isp = org.replaceFirst("^AS\\d+ ", "");
+                info.asn = org.startsWith("AS") ? org.substring(2).split(" ")[0] : "";
+                info.ip = json.optString("ip");
+                info.place = place(json.optString("city"), json.optString("country"));
+            } catch (Exception second) {
+                info.isp = c.getString(R.string.unknown);
+            }
+        }
+        return info;
+    }
+
+    private static String place(String city, String country) {
+        return city.isEmpty() || country.isEmpty() ? city + country : city + ", " + country;
     }
 
     // Короткое название: из домена, иначе без юридических форм
@@ -164,10 +208,6 @@ public class NetWidget extends AppWidgetProvider {
         }
     }
 
-    private void show(Context c, String title, String subtitle) {
-        show(c, title, subtitle, 0, null);
-    }
-
     private void show(Context c, String title, String subtitle, int type, Bitmap icon) {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget);
         if (icon != null) v.setImageViewBitmap(R.id.icon, icon);
@@ -177,8 +217,8 @@ public class NetWidget extends AppWidgetProvider {
             v.setImageViewResource(R.id.type, type);
             v.setViewVisibility(R.id.type, View.VISIBLE);
         }
-        v.setOnClickPendingIntent(R.id.root, PendingIntent.getBroadcast(c, 0,
-                new Intent(c, NetWidget.class).setAction(REFRESH),
+        v.setOnClickPendingIntent(R.id.root, PendingIntent.getActivity(c, 0,
+                new Intent(c, MainActivity.class),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
         AppWidgetManager.getInstance(c)
                 .updateAppWidget(new ComponentName(c, NetWidget.class), v);

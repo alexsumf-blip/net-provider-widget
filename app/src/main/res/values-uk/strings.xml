@@ -1,15 +1,24 @@
 <resources>
     <string name="app_name">Мій провайдер</string>
-    <string name="help">Віджет показує провайдера, через якого зараз працює інтернет. Натисніть на віджет, щоб оновити.</string>
     <string name="add_widget">Додати віджет</string>
     <string name="provider">Провайдер</string>
     <string name="widget_description">Поточний інтернет-провайдер</string>
-    <string name="updating">оновлюю</string>
     <string name="no_network">Немає мережі</string>
     <string name="error">Помилка</string>
-    <string name="tap_again">натисніть ще раз</string>
     <string name="unknown">Не визначено</string>
     <string name="mobile">Мобільна</string>
     <string name="network">Мережа</string>
     <string name="watching">Стежу за мережею</string>
+    <string name="help">Натисніть на віджет, щоб відкрити це вікно. Мережа перевіряється при кожній системній події та ще раз через заданий інтервал.</string>
+    <string name="refresh">Оновити</string>
+    <string name="interval">Перевіряти знову після останнього оновлення, хвилин (0 = вимк.)</string>
+    <string name="save">Зберегти</string>
+    <string name="saved">Збережено</string>
+    <string name="external_ip">Зовнішній IP</string>
+    <string name="local_ip">Локальний IP</string>
+    <string name="connection">Підключення</string>
+    <string name="asn">Автономна система (ASN)</string>
+    <string name="place">Місцезнаходження за IP</string>
+    <string name="updated">Оновлено</string>
+    <string name="vpn_hint">Увімкнено VPN, тому показано провайдера VPN-сервера. Щоб бачити свого, виключіть цей застосунок із VPN (роздільне тунелювання).</string>
 </resources>
