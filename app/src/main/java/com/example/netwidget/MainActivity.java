@@ -5,8 +5,10 @@ import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.text.InputType;
+import android.view.Gravity;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -56,6 +58,15 @@ public class MainActivity extends Activity {
                 .requestPinAppWidget(new ComponentName(this, NetWidget.class), null, null));
 
         text(box, getString(R.string.help), 13).setPadding(0, 48, 0, 0);
+
+        // Версия берётся из build.gradle
+        try {
+            String version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            TextView footer = text(box, "v" + version, 12);
+            footer.setGravity(Gravity.CENTER);
+            footer.setPadding(0, 48, 0, 0);
+        } catch (PackageManager.NameNotFoundException ignored) {
+        }
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFitsSystemWindows(true);
