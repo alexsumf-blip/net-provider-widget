@@ -11,4 +11,5 @@
     <string name="unknown">Не определён</string>
     <string name="mobile">Мобильная</string>
     <string name="network">Сеть</string>
+    <string name="watching">Слежу за сетью</string>
 </resources>

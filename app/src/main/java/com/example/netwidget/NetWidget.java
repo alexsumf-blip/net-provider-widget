@@ -10,7 +10,6 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.net.ConnectivityManager;
 import android.net.NetworkCapabilities;
-import android.net.NetworkRequest;
 import android.widget.RemoteViews;
 
 import org.json.JSONObject;
@@ -22,15 +21,25 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
 import java.util.Scanner;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class NetWidget extends AppWidgetProvider {
     private static final String REFRESH = "netwidget.REFRESH";
-    private static final String NET = "netwidget.NET";
+    static final String NET = "netwidget.NET";
+    // Номер последнего обновления, чтобы старый ответ не затёр новый
+    private static final AtomicInteger latest = new AtomicInteger();
 
     @Override
     public void onReceive(Context c, Intent i) {
         String a = i.getAction();
-        if (REFRESH.equals(a) || NET.equals(a)) update(c, NET.equals(a));
+        if (REFRESH.equals(a) || NET.equals(a)) {
+            if (REFRESH.equals(a)) NetService.start(c);
+            update(c, NET.equals(a));
+        } else if (Intent.ACTION_BOOT_COMPLETED.equals(a)
+                || Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)) {
+            NetService.start(c);
+            if (NetService.hasWidgets(c)) update(c, true);
+        }
         else if (Intent.ACTION_LOCALE_CHANGED.equals(a)) {
             // Сменили язык системы: перерисовать, если виджет добавлен
             int[] ids = AppWidgetManager.getInstance(c)
@@ -41,37 +50,23 @@ public class NetWidget extends AppWidgetProvider {
 
     @Override
     public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
-        // Обновление при появлении новой сети
-        NetworkRequest request = new NetworkRequest.Builder()
-                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                .build();
-        c.getSystemService(ConnectivityManager.class)
-                .registerNetworkCallback(request, networkIntent(c));
+        NetService.start(c);
         update(c, false);
     }
 
     @Override
     public void onDisabled(Context c) {
-        // Последний виджет удалён: отписываемся
-        try {
-            c.getSystemService(ConnectivityManager.class)
-                    .unregisterNetworkCallback(networkIntent(c));
-        } catch (IllegalArgumentException ignored) {
-        }
-    }
-
-    private PendingIntent networkIntent(Context c) {
-        return PendingIntent.getBroadcast(c, 1,
-                new Intent(c, NetWidget.class).setAction(NET),
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
+        // Последний виджет удалён: служба не нужна
+        c.stopService(new Intent(c, NetService.class));
     }
 
     private void update(Context c, boolean wait) {
         PendingResult result = goAsync();
+        int number = latest.incrementAndGet();
         new Thread(() -> {
             try {
                 show(c, "…", c.getString(R.string.updating));
-                if (wait) Thread.sleep(2000); // ждём, пока сеть заработает
+                if (wait) Thread.sleep(1000); // ждём, пока сеть заработает
                 ConnectivityManager cm = c.getSystemService(ConnectivityManager.class);
                 NetworkCapabilities n = cm.getNetworkCapabilities(cm.getActiveNetwork());
                 if (n == null) {
@@ -83,11 +78,13 @@ public class NetWidget extends AppWidgetProvider {
                         : n.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ? c.getString(R.string.mobile)
                         : c.getString(R.string.network);
                 String[] provider = lookup(c); // название и домен
+                if (number != latest.get()) return; // сеть уже сменилась
+                String name = shortName(provider[0], provider[1]);
                 String time = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date());
                 String info = type + " · " + time;
-                show(c, provider[0], info); // сначала текст, чтобы не ждать значок
+                show(c, name, info); // сначала текст, чтобы не ждать значок
                 Bitmap icon = favicon(provider[1]);
-                if (icon != null) show(c, provider[0], info, icon);
+                if (icon != null && number == latest.get()) show(c, name, info, icon);
             } catch (Exception e) {
                 show(c, c.getString(R.string.error), c.getString(R.string.tap_again));
             } finally {
@@ -108,6 +105,23 @@ public class NetWidget extends AppWidgetProvider {
                 return new String[]{c.getString(R.string.unknown), ""};
             }
         }
+    }
+
+    // Короткое название: из домена, иначе без юридических форм
+    static String shortName(String isp, String domain) {
+        String[] p = domain.toLowerCase(Locale.ROOT).split("\\.");
+        if (p.length >= 2) {
+            int i = p.length - 2;
+            if (i > 0 && p[i].matches("com|net|org|co|in|edu|gov")) i--;
+            if (!p[i].isEmpty()) return Character.toUpperCase(p[i].charAt(0)) + p[i].substring(1);
+        }
+        String name = isp.replaceAll("(?i)\\b(private joint[- ]stock company|public joint[- ]stock company"
+                        + "|joint[- ]stock company|limited liability company|private enterprise"
+                        + "|llc|ltd|limited|inc|pjsc|prjsc|jsc|tov|fop|pe|gmbh)\\b\\.?", "")
+                .replaceAll("[\"«»]", "")
+                .replaceAll("\\s+", " ")
+                .replaceAll("^[\\s,.-]+|[\\s,.-]+$", "");
+        return name.isEmpty() ? isp : name;
     }
 
     // Значок сайта провайдера: сервис Google, затем сам сайт
