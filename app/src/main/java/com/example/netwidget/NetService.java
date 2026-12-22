@@ -3,6 +3,7 @@ package com.example.netwidget;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.app.Service;
 import android.content.BroadcastReceiver;
 import android.content.IntentFilter;
@@ -10,6 +11,7 @@ import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
 import android.net.ConnectivityManager;
 import android.net.Network;
@@ -21,7 +23,7 @@ import android.os.Looper;
 import android.os.PowerManager;
 import android.os.SystemClock;
 
-// Следит за активной сетью, пока на экране есть виджет
+// Следит за активной сетью, пока есть виджет или включено постоянное уведомление
 public class NetService extends Service {
     private ConnectivityManager manager;
     private String last = "";
@@ -85,8 +87,40 @@ public class NetService extends Service {
                 .getAppWidgetIds(new ComponentName(c, NetWidget.class)).length > 0;
     }
 
+    static boolean needed(Context c) {
+        return hasWidgets(c) || Info.status(c);
+    }
+
+    // Служебное уведомление: тихое или, по желанию, с текущим провайдером
+    private static Notification notification(Context c) {
+        boolean status = Info.status(c);
+        String channel = status ? "status" : "watch";
+        c.getSystemService(NotificationManager.class).createNotificationChannel(
+                new NotificationChannel(channel,
+                        c.getString(status ? R.string.status_channel : R.string.watching),
+                        status ? NotificationManager.IMPORTANCE_LOW
+                                : NotificationManager.IMPORTANCE_MIN));
+        Notification.Builder note = new Notification.Builder(c, channel)
+                .setSmallIcon(R.drawable.ic_net)
+                .setContentTitle(c.getString(R.string.watching));
+        if (status) {
+            SharedPreferences p = Info.prefs(c);
+            note.setContentTitle(p.getString("name", c.getString(R.string.app_name)))
+                    .setContentText(p.getString("type", "") + " · " + p.getString("time", ""))
+                    .setOnlyAlertOnce(true)
+                    .setContentIntent(PendingIntent.getActivity(c, 2,
+                            new Intent(c, MainActivity.class),
+                            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+        }
+        return note.build();
+    }
+
+    static void showStatus(Context c) {
+        c.getSystemService(NotificationManager.class).notify(1, notification(c));
+    }
+
     static void start(Context c) {
-        if (!hasWidgets(c)) return;
+        if (!needed(c)) return;
         try {
             c.startForegroundService(new Intent(c, NetService.class));
         } catch (IllegalStateException e) {
@@ -112,13 +146,7 @@ public class NetService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        getSystemService(NotificationManager.class).createNotificationChannel(
-                new NotificationChannel("watch", getString(R.string.watching),
-                        NotificationManager.IMPORTANCE_MIN));
-        Notification note = new Notification.Builder(this, "watch")
-                .setSmallIcon(R.drawable.ic_net)
-                .setContentTitle(getString(R.string.watching))
-                .build();
+        Notification note = notification(this);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(1, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
         } else {

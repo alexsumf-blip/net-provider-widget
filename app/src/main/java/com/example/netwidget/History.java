@@ -7,6 +7,8 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.media.AudioManager;
+import android.media.ToneGenerator;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -55,8 +57,10 @@ class History {
 
         if (offline) add(c, "", title);
         else if (!same && !last.isEmpty()) add(c, last, title);
-        if (!same && !last.isEmpty() && Info.prefs(c).getBoolean("notify", false)) {
-            notifyChange(c, last, title);
+        if (!same && !last.isEmpty()) {
+            boolean beep = Info.prefs(c).getBoolean("beep", false);
+            if (Info.prefs(c).getBoolean("notify", false)) notifyChange(c, last, title, beep);
+            if (beep) beep();
         }
 
         SharedPreferences.Editor edit = p.edit()
@@ -78,11 +82,28 @@ class History {
         prefs(c).edit().putString("entries", list.toString()).apply();
     }
 
-    private static void notifyChange(Context c, String from, String to) {
+    // Звук идёт по громкости уведомлений, в беззвучном режиме его нет
+    private static void beep() {
+        try {
+            ToneGenerator tone = new ToneGenerator(AudioManager.STREAM_NOTIFICATION, 100);
+            tone.startTone(ToneGenerator.TONE_PROP_BEEP2, 300);
+            Thread.sleep(400);
+            tone.release();
+        } catch (RuntimeException ignored) {
+            // на некоторых телефонах генератор тона недоступен
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    // Когда включён свой сигнал, уведомление приходит без второго звука
+    private static void notifyChange(Context c, String from, String to, boolean quiet) {
+        String channel = quiet ? "changes_quiet" : "changes";
         NotificationManager manager = c.getSystemService(NotificationManager.class);
-        manager.createNotificationChannel(new NotificationChannel("changes",
-                c.getString(R.string.changes), NotificationManager.IMPORTANCE_DEFAULT));
-        manager.notify(2, new Notification.Builder(c, "changes")
+        manager.createNotificationChannel(new NotificationChannel(channel,
+                c.getString(R.string.changes), quiet ? NotificationManager.IMPORTANCE_LOW
+                : NotificationManager.IMPORTANCE_DEFAULT));
+        manager.notify(2, new Notification.Builder(c, channel)
                 .setSmallIcon(R.drawable.ic_net)
                 .setContentTitle(c.getString(R.string.changes))
                 .setContentText(from + " → " + to)

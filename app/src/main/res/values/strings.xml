@@ -45,4 +45,14 @@
     <string name="speed_failed">Speed test failed</string>
     <string name="section_ping">Ping</string>
     <string name="section_settings">History and settings</string>
+    <string name="pull_down">↓ Pull to refresh</string>
+    <string name="pull_release">↑ Release to refresh</string>
+    <string name="pull_refreshing">Refreshing…</string>
+    <string name="server">Test server</string>
+    <string name="server_auto">Cloudflare (nearest)</string>
+    <string name="server_custom">Own address…</string>
+    <string name="server_hint">LibreSpeed server address</string>
+    <string name="beep_change">Beep when the provider changes</string>
+    <string name="status_show">Keep the provider in the notification shade</string>
+    <string name="status_channel">Current provider</string>
 </resources>

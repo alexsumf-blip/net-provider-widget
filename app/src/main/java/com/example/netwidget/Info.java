@@ -19,6 +19,12 @@ class Info {
                 .putString("ip", ip).putString("place", place).putString("localIp", localIp)
                 .putString("type", type).putString("time", time)
                 .apply();
+        if (status(c)) NetService.showStatus(c);
+    }
+
+    // Постоянное уведомление с текущим провайдером
+    static boolean status(Context c) {
+        return prefs(c).getBoolean("status", false);
     }
 
     static void clear(Context c, String message) {

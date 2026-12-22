@@ -45,4 +45,14 @@
     <string name="speed_failed">Не удалось измерить</string>
     <string name="section_ping">Пинг</string>
     <string name="section_settings">История и настройки</string>
+    <string name="pull_down">↓ Потяните, чтобы обновить</string>
+    <string name="pull_release">↑ Отпустите, чтобы обновить</string>
+    <string name="pull_refreshing">Обновляю…</string>
+    <string name="server">Сервер для теста</string>
+    <string name="server_auto">Cloudflare (ближайший)</string>
+    <string name="server_custom">Свой адрес…</string>
+    <string name="server_hint">адрес сервера LibreSpeed</string>
+    <string name="beep_change">Пикать при смене провайдера</string>
+    <string name="status_show">Провайдер постоянно в шторке</string>
+    <string name="status_channel">Текущий провайдер</string>
 </resources>

@@ -43,7 +43,7 @@ public class NetWidget extends AppWidgetProvider {
         } else if (Intent.ACTION_BOOT_COMPLETED.equals(a)
                 || Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)) {
             NetService.start(c);
-            if (NetService.hasWidgets(c)) update(c, true);
+            if (NetService.needed(c)) update(c, true);
         }
         else if (Intent.ACTION_LOCALE_CHANGED.equals(a)) {
             // Сменили язык системы: перерисовать, если виджет добавлен
@@ -61,8 +61,8 @@ public class NetWidget extends AppWidgetProvider {
 
     @Override
     public void onDisabled(Context c) {
-        // Последний виджет удалён: служба не нужна
-        c.stopService(new Intent(c, NetService.class));
+        // Последний виджет удалён: служба нужна только для уведомления
+        if (!Info.status(c)) c.stopService(new Intent(c, NetService.class));
     }
 
     private void update(Context c, boolean wait) {

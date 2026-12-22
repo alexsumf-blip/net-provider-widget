@@ -17,6 +17,9 @@ import android.os.Bundle;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.AdapterView;
+import android.widget.ArrayAdapter;
+import android.widget.Spinner;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
@@ -26,7 +29,10 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 
 public class MainActivity extends Activity {
     private static final String DEFAULT_HOST = "1.1.1.1";
@@ -38,7 +44,10 @@ public class MainActivity extends Activity {
     private Button add, ping;
     private TextView pingResult;
     private EditText pingHost;
-    private CheckBox notify;
+    private CheckBox notify, beep, status;
+    private Spinner server;
+    private EditText serverAddress;
+    private final List<Servers.Server> servers = new ArrayList<>();
     private boolean pinging;
 
     private final SharedPreferences.OnSharedPreferenceChangeListener listener =
@@ -51,6 +60,10 @@ public class MainActivity extends Activity {
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(48, 48, 48, 48);
 
+        TextView pull = text(box, "", 14);
+        pull.setGravity(Gravity.CENTER);
+        pull.setVisibility(View.GONE);
+
         rows = new LinearLayout(this);
         rows.setOrientation(LinearLayout.VERTICAL);
         box.addView(rows);
@@ -58,11 +71,7 @@ public class MainActivity extends Activity {
         more.setOrientation(LinearLayout.VERTICAL);
         box.addView(more);
 
-        button(box, R.string.refresh).setOnClickListener(v -> {
-            refresh();
-            details();
-            ping();
-        });
+        button(box, R.string.refresh).setOnClickListener(v -> refreshAll());
         button(box, R.string.share).setOnClickListener(v -> share());
 
         section(box, R.string.section_ping);
@@ -75,6 +84,27 @@ public class MainActivity extends Activity {
         ping = button(box, R.string.ping_again);
         ping.setOnClickListener(v -> ping());
         section(box, R.string.speed_test);
+        text(box, getString(R.string.server), 12);
+        server = new Spinner(this);
+        box.addView(server);
+        serverAddress = new EditText(this);
+        serverAddress.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        serverAddress.setHint(R.string.server_hint);
+        serverAddress.setText(Info.prefs(this).getString("serverAddress", ""));
+        box.addView(serverAddress);
+        servers.addAll(Servers.parse(Info.prefs(this).getString("servers", "[]")));
+        fillServers();
+        server.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                choose(position);
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {
+            }
+        });
+        loadServers();
         speed = button(box, R.string.speed_test);
         speed.setOnClickListener(v -> speedTest());
         text(box, getString(R.string.traffic_warning, Speed.DOWN_LIMIT_MB + Speed.UP_LIMIT_MB), 12);
@@ -91,6 +121,16 @@ public class MainActivity extends Activity {
         notify.setText(R.string.notify_change);
         box.addView(notify);
         notify.setOnClickListener(v -> setNotify(notify.isChecked()));
+        beep = new CheckBox(this);
+        beep.setText(R.string.beep_change);
+        beep.setChecked(Info.prefs(this).getBoolean("beep", false));
+        box.addView(beep);
+        beep.setOnClickListener(v ->
+                Info.prefs(this).edit().putBoolean("beep", beep.isChecked()).apply());
+        status = new CheckBox(this);
+        status.setText(R.string.status_show);
+        box.addView(status);
+        status.setOnClickListener(v -> setStatus(status.isChecked()));
 
         text(box, getString(R.string.interval), 14).setPadding(0, 24, 0, 0);
         EditText minutes = new EditText(this);
@@ -125,7 +165,7 @@ public class MainActivity extends Activity {
         } catch (PackageManager.NameNotFoundException ignored) {
         }
 
-        ScrollView scroll = new ScrollView(this);
+        ScrollView scroll = new PullScrollView(this, pull, this::refreshAll);
         scroll.setFitsSystemWindows(true);
         scroll.addView(box);
         setContentView(scroll);
@@ -140,6 +180,8 @@ public class MainActivity extends Activity {
                 ? Button.VISIBLE : Button.GONE);
         NetService.start(this);
         notify.setChecked(Info.prefs(this).getBoolean("notify", false)
+                && getSystemService(NotificationManager.class).areNotificationsEnabled());
+        status.setChecked(Info.status(this)
                 && getSystemService(NotificationManager.class).areNotificationsEnabled());
         fill();
         refresh();
@@ -170,6 +212,24 @@ public class MainActivity extends Activity {
     }
 
     private void speedTest() {
+        int position = server.getSelectedItemPosition();
+        String own = null;
+        Speed test = Speed.cloudflare();
+        if (position == servers.size() + 1) {
+            own = Servers.https(serverAddress.getText().toString());
+            if (own == null) {
+                serverAddress.setError("https://…");
+                return;
+            }
+            Info.prefs(this).edit()
+                    .putString("serverAddress", serverAddress.getText().toString()).apply();
+            test = Speed.librespeed(own, "garbage.php", "empty.php");
+        } else if (position > 0) {
+            Servers.Server s = servers.get(position - 1);
+            test = Speed.librespeed(s.base, s.download, s.upload);
+        }
+        Speed chosen = test;
+        String base = own;
         speed.setEnabled(false);
         speedResult.setText(R.string.speed_running);
         progress.setProgress(0);
@@ -177,8 +237,17 @@ public class MainActivity extends Activity {
         new Thread(() -> {
             String result;
             try {
-                double down = Speed.download(part -> showProgress(part / 2));
-                double up = Speed.upload(part -> showProgress(0.5 + part / 2));
+                Speed run = chosen;
+                double down;
+                try {
+                    down = run.download(part -> showProgress(part / 2));
+                } catch (FileNotFoundException e) {
+                    if (base == null) throw e;
+                    // у своего сервера файлы могут лежать в папке backend
+                    run = Speed.librespeed(base, "backend/garbage.php", "backend/empty.php");
+                    down = run.download(part -> showProgress(part / 2));
+                }
+                double up = run.upload(part -> showProgress(0.5 + part / 2));
                 result = getString(R.string.speed_result, down, up);
             } catch (IOException e) {
                 result = getString(R.string.speed_failed);
@@ -211,20 +280,94 @@ public class MainActivity extends Activity {
         startActivity(Intent.createChooser(send, getString(R.string.share)));
     }
 
+    // Всё, кроме теста скорости: он только по своей кнопке
+    private void refreshAll() {
+        refresh();
+        details();
+        ping();
+    }
+
+    // 0 — Cloudflare, дальше серверы LibreSpeed, последний пункт — свой адрес
+    private void fillServers() {
+        String chosen = Info.prefs(this).getString("server", "");
+        List<Object> items = new ArrayList<>();
+        items.add(getString(R.string.server_auto));
+        items.addAll(servers);
+        items.add(getString(R.string.server_custom));
+        int position = 0;
+        if (chosen.equals("custom")) position = items.size() - 1;
+        for (int i = 0; i < servers.size(); i++) {
+            if (servers.get(i).base.equals(chosen)) position = i + 1;
+        }
+        ArrayAdapter<Object> adapter = new ArrayAdapter<>(this,
+                android.R.layout.simple_spinner_item, items);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        server.setAdapter(adapter);
+        server.setSelection(position);
+        serverAddress.setVisibility(chosen.equals("custom") ? View.VISIBLE : View.GONE);
+    }
+
+    private void choose(int position) {
+        boolean custom = position == servers.size() + 1;
+        String chosen = custom ? "custom" : position == 0 ? "" : servers.get(position - 1).base;
+        Info.prefs(this).edit().putString("server", chosen).apply();
+        serverAddress.setVisibility(custom ? View.VISIBLE : View.GONE);
+    }
+
+    private void loadServers() {
+        new Thread(() -> {
+            try {
+                String json = Servers.load();
+                List<Servers.Server> fresh = Servers.parse(json);
+                if (fresh.isEmpty()) return;
+                runOnUiThread(() -> {
+                    Info.prefs(this).edit().putString("servers", json).apply();
+                    servers.clear();
+                    servers.addAll(fresh);
+                    fillServers();
+                });
+            } catch (IOException ignored) {
+                // остаётся прошлый список
+            }
+        }).start();
+    }
+
+    private void setStatus(boolean on) {
+        Info.prefs(this).edit().putBoolean("status", on).apply();
+        setStatusAllowed(on);
+        if (on) askNotifications(2);
+    }
+
+    // После ответа на запрос разрешения: показать или убрать уведомление
+    private void setStatusAllowed(boolean on) {
+        Info.prefs(this).edit().putBoolean("status", on).apply();
+        if (NetService.needed(this)) NetService.start(this);
+        else stopService(new Intent(this, NetService.class));
+    }
+
     private void setNotify(boolean on) {
         Info.prefs(this).edit().putBoolean("notify", on).apply();
-        if (on && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+        if (on) askNotifications(1);
+    }
+
+    private void askNotifications(int code) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
                 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, code);
         }
     }
 
     @Override
     public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
-        if (results.length > 0 && results[0] != PackageManager.PERMISSION_GRANTED) {
+        if (results.length == 0) return;
+        boolean granted = results[0] == PackageManager.PERMISSION_GRANTED;
+        if (code == 1 && !granted) {
             notify.setChecked(false);
             setNotify(false);
+        } else if (code == 2) {
+            status.setChecked(granted);
+            setStatusAllowed(granted);
         }
     }
 

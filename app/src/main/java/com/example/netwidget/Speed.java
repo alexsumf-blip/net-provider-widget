@@ -6,7 +6,7 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 
-// Тест скорости по серверам speed.cloudflare.com, одним соединением.
+// Тест скорости одним соединением: Cloudflare или сервер LibreSpeed.
 // Каждая половина длится до 8 секунд и ограничена по объёму.
 class Speed {
     static final int DOWN_LIMIT_MB = 25, UP_LIMIT_MB = 10;
@@ -21,9 +21,27 @@ class Speed {
         return Math.min(1, Math.max(bytes / (limitMb * 1e6), (double) nanos / TIME_LIMIT));
     }
 
+    private final String downloadUrl, uploadUrl;
+
+    private Speed(String downloadUrl, String uploadUrl) {
+        this.downloadUrl = downloadUrl;
+        this.uploadUrl = uploadUrl;
+    }
+
+    static Speed cloudflare() {
+        return new Speed("https://speed.cloudflare.com/__down?bytes=" + DOWN_LIMIT_MB * 1_000_000,
+                "https://speed.cloudflare.com/__up");
+    }
+
+    // ckSize — сколько мегабайт отдать
+    static Speed librespeed(String base, String download, String upload) {
+        String query = (download.contains("?") ? "&" : "?") + "ckSize=" + DOWN_LIMIT_MB;
+        return new Speed(base + download + query, base + upload);
+    }
+
     // Мбит/с
-    static double download(Progress progress) throws IOException {
-        HttpURLConnection h = open("__down?bytes=" + DOWN_LIMIT_MB * 1_000_000);
+    double download(Progress progress) throws IOException {
+        HttpURLConnection h = open(downloadUrl);
         try (InputStream in = h.getInputStream()) {
             byte[] buffer = new byte[32768];
             long total = 0, start = System.nanoTime();
@@ -38,8 +56,8 @@ class Speed {
         }
     }
 
-    static double upload(Progress progress) throws IOException {
-        HttpURLConnection h = open("__up");
+    double upload(Progress progress) throws IOException {
+        HttpURLConnection h = open(uploadUrl);
         try {
             h.setDoOutput(true);
             h.setChunkedStreamingMode(32768);
@@ -61,9 +79,8 @@ class Speed {
         }
     }
 
-    private static HttpURLConnection open(String path) throws IOException {
-        HttpURLConnection h = (HttpURLConnection)
-                new URL("https://speed.cloudflare.com/" + path).openConnection();
+    private static HttpURLConnection open(String url) throws IOException {
+        HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
         h.setConnectTimeout(5000);
         h.setReadTimeout(5000);
         return h;
