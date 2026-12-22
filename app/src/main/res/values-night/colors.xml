@@ -2,4 +2,6 @@
     <color name="widget_bg">#E6202124</color>
     <color name="text_main">#FFFFFF</color>
     <color name="text_second">#BBBBBB</color>
+    <color name="accent_value">#8AB4F8</color>
+    <color name="divider">#4DFFFFFF</color>
 </resources>

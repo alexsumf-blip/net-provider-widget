@@ -12,13 +12,16 @@ import android.content.pm.PackageManager;
 import android.graphics.Paint;
 import android.net.Uri;
 import android.os.Build;
+import android.graphics.Typeface;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -30,6 +33,7 @@ public class MainActivity extends Activity {
     private LinearLayout rows, more;
     private TextView speedResult;
     private Button speed;
+    private ProgressBar progress;
     private String externalIpv6 = "";
     private Button add, ping;
     private TextView pingResult;
@@ -61,8 +65,8 @@ public class MainActivity extends Activity {
         });
         button(box, R.string.share).setOnClickListener(v -> share());
 
-        pingResult = text(box, "", 16);
-        pingResult.setPadding(0, 24, 0, 0);
+        section(box, R.string.section_ping);
+        pingResult = value(box, "");
         text(box, getString(R.string.ping_address), 12).setPadding(0, 24, 0, 0);
         pingHost = new EditText(this);
         pingHost.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
@@ -70,10 +74,16 @@ public class MainActivity extends Activity {
         box.addView(pingHost);
         ping = button(box, R.string.ping_again);
         ping.setOnClickListener(v -> ping());
+        section(box, R.string.speed_test);
         speed = button(box, R.string.speed_test);
         speed.setOnClickListener(v -> speedTest());
         text(box, getString(R.string.traffic_warning, Speed.DOWN_LIMIT_MB + Speed.UP_LIMIT_MB), 12);
-        speedResult = text(box, "", 16);
+        progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        progress.setMax(1000);
+        progress.setVisibility(View.GONE);
+        box.addView(progress);
+        speedResult = value(box, "");
+        section(box, R.string.section_settings);
         button(box, R.string.history).setOnClickListener(v ->
                 startActivity(new Intent(this, HistoryActivity.class)));
 
@@ -82,7 +92,7 @@ public class MainActivity extends Activity {
         box.addView(notify);
         notify.setOnClickListener(v -> setNotify(notify.isChecked()));
 
-        text(box, getString(R.string.interval), 14).setPadding(0, 48, 0, 0);
+        text(box, getString(R.string.interval), 14).setPadding(0, 24, 0, 0);
         EditText minutes = new EditText(this);
         minutes.setInputType(InputType.TYPE_CLASS_NUMBER);
         minutes.setText(String.valueOf(Info.minutes(this)));
@@ -103,6 +113,7 @@ public class MainActivity extends Activity {
         add.setOnClickListener(v -> getSystemService(AppWidgetManager.class)
                 .requestPinAppWidget(new ComponentName(this, NetWidget.class), null, null));
 
+        divider(box);
         text(box, getString(R.string.help), 13).setPadding(0, 48, 0, 0);
 
         // Версия берётся из build.gradle
@@ -161,11 +172,13 @@ public class MainActivity extends Activity {
     private void speedTest() {
         speed.setEnabled(false);
         speedResult.setText(R.string.speed_running);
+        progress.setProgress(0);
+        progress.setVisibility(View.VISIBLE);
         new Thread(() -> {
             String result;
             try {
-                double down = Speed.download();
-                double up = Speed.upload();
+                double down = Speed.download(part -> showProgress(part / 2));
+                double up = Speed.upload(part -> showProgress(0.5 + part / 2));
                 result = getString(R.string.speed_result, down, up);
             } catch (IOException e) {
                 result = getString(R.string.speed_failed);
@@ -173,9 +186,15 @@ public class MainActivity extends Activity {
             String done = result;
             runOnUiThread(() -> {
                 speedResult.setText(done);
+                progress.setVisibility(View.GONE);
                 speed.setEnabled(true);
             });
         }).start();
+    }
+
+    private void showProgress(double part) {
+        int value = (int) (part * 1000);
+        progress.post(() -> progress.setProgress(value));
     }
 
     // Всё, что сейчас видно в окне, одним текстом
@@ -285,7 +304,31 @@ public class MainActivity extends Activity {
     private void row(LinearLayout parent, int label, String value) {
         if (value.isEmpty()) return;
         text(parent, getString(label), 12).setPadding(0, 24, 0, 0);
-        text(parent, value, 18).setTextIsSelectable(true); // чтобы скопировать IP
+        value(parent, value).setTextIsSelectable(true); // чтобы скопировать IP
+    }
+
+    // Результаты выделяются цветом и жирным
+    private TextView value(LinearLayout parent, String value) {
+        TextView view = text(parent, value, 18);
+        view.setTextColor(getColor(R.color.accent_value));
+        view.setTypeface(Typeface.DEFAULT_BOLD);
+        return view;
+    }
+
+    private void section(LinearLayout parent, int title) {
+        divider(parent);
+        TextView view = text(parent, getString(title), 20);
+        view.setTypeface(Typeface.DEFAULT_BOLD);
+        view.setPadding(0, 0, 0, 16);
+    }
+
+    private void divider(LinearLayout parent) {
+        View line = new View(this);
+        line.setBackgroundColor(getColor(R.color.divider));
+        LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 3);
+        size.setMargins(0, 48, 0, 32);
+        parent.addView(line, size);
     }
 
     private TextView text(LinearLayout parent, String value, int size) {

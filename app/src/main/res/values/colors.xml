@@ -3,4 +3,6 @@
     <color name="widget_bg">#F2FFFFFF</color>
     <color name="text_main">#202124</color>
     <color name="text_second">#5F6368</color>
+    <color name="accent_value">#0B57D0</color>
+    <color name="divider">#33000000</color>
 </resources>

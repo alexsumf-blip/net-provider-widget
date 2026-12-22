@@ -43,4 +43,6 @@
     <string name="speed_running">Measuring…</string>
     <string name="speed_result">Download %1$.1f Mbit/s, upload %2$.1f Mbit/s</string>
     <string name="speed_failed">Speed test failed</string>
+    <string name="section_ping">Ping</string>
+    <string name="section_settings">History and settings</string>
 </resources>

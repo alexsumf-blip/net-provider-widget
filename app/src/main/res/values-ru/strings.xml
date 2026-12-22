@@ -43,4 +43,6 @@
     <string name="speed_running">Измеряю…</string>
     <string name="speed_result">Приём %1$.1f Мбит/с, отдача %2$.1f Мбит/с</string>
     <string name="speed_failed">Не удалось измерить</string>
+    <string name="section_ping">Пинг</string>
+    <string name="section_settings">История и настройки</string>
 </resources>
