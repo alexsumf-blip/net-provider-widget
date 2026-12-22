@@ -5,11 +5,13 @@
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg">
 
-    <!-- Значок почти во всю ячейку, надписи поверх него -->
+    <!-- Значок прижат к верху: отступ сверху равен боковым; надписи поверх него -->
     <ImageView
         android:id="@+id/icon"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|center_horizontal"
+        android:adjustViewBounds="true"
         android:importantForAccessibility="no"
         android:padding="9dp"
         android:scaleType="fitCenter"
