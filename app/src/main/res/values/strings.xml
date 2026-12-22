@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Мой провайдер</string>
+    <string name="help">Виджет показывает провайдера, через которого сейчас идёт интернет. Нажмите на виджет, чтобы обновить.</string>
+    <string name="add_widget">Добавить виджет</string>
+    <string name="provider">Провайдер</string>
+    <string name="widget_description">Текущий интернет-провайдер</string>
+</resources>
