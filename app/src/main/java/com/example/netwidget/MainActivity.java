@@ -24,9 +24,11 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 public class MainActivity extends Activity {
+    private static final String DEFAULT_HOST = "1.1.1.1";
     private LinearLayout rows;
     private Button add, ping;
     private TextView pingResult;
+    private EditText pingHost;
     private CheckBox notify;
     private boolean pinging;
 
@@ -51,6 +53,11 @@ public class MainActivity extends Activity {
 
         pingResult = text(box, "", 16);
         pingResult.setPadding(0, 24, 0, 0);
+        text(box, getString(R.string.ping_address), 12).setPadding(0, 24, 0, 0);
+        pingHost = new EditText(this);
+        pingHost.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        pingHost.setText(Info.prefs(this).getString("pingHost", DEFAULT_HOST));
+        box.addView(pingHost);
         ping = button(box, R.string.ping_again);
         ping.setOnClickListener(v -> ping());
         button(box, R.string.history).setOnClickListener(v ->
@@ -131,17 +138,22 @@ public class MainActivity extends Activity {
         }
     }
 
-    // Короткая проверка: четыре соединения с 1.1.1.1
+    // Короткая проверка: четыре соединения с выбранным адресом
     private void ping() {
         if (pinging) return;
+        // Пустое поле возвращает адрес по умолчанию
+        String typed = pingHost.getText().toString().trim();
+        String host = typed.isEmpty() ? DEFAULT_HOST : typed;
+        if (typed.isEmpty()) pingHost.setText(host);
+        Info.prefs(this).edit().putString("pingHost", host).apply();
         pinging = true;
         ping.setEnabled(false);
-        pingResult.setText(getString(R.string.ping, "…"));
+        pingResult.setText(getString(R.string.ping, host, "…"));
         new Thread(() -> {
             long sum = 0, min = Long.MAX_VALUE, max = 0;
             int ok = 0;
             for (int i = 0; i < 4; i++) {
-                long ms = Net.connectTime("1.1.1.1", 1500);
+                long ms = Net.pingTime(host, 1500);
                 if (ms < 0) continue;
                 ok++;
                 sum += ms;
@@ -151,7 +163,7 @@ public class MainActivity extends Activity {
             String result = ok == 0 ? getString(R.string.no_answer)
                     : getString(R.string.ping_result, sum / ok, min, max, 4 - ok);
             runOnUiThread(() -> {
-                pingResult.setText(getString(R.string.ping, result));
+                pingResult.setText(getString(R.string.ping, host, result));
                 ping.setEnabled(true);
                 pinging = false;
             });
@@ -188,6 +200,7 @@ public class MainActivity extends Activity {
 
     // Название провайдера открывает его сайт
     private void link(TextView view, String domain) {
+        view.setText(view.getText() + " ↗"); // значок внешней ссылки
         view.setPaintFlags(view.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
         view.setTextColor(view.getLinkTextColors());
         view.setOnClickListener(v -> {

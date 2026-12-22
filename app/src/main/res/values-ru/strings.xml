@@ -22,7 +22,7 @@
     <string name="updated">Обновлено</string>
     <string name="vpn_hint">Включён VPN, поэтому показан провайдер VPN-сервера. Чтобы видеть своего, исключите это приложение из VPN (раздельное туннелирование).</string>
     <string name="offline">Нет связи</string>
-    <string name="ping">Пинг: %1$s</string>
+    <string name="ping">Пинг %1$s: %2$s</string>
     <string name="ping_result">%1$d мс (%2$d–%3$d), потеряно %4$d из 4</string>
     <string name="no_answer">нет ответа</string>
     <string name="ping_again">Повторить пинг</string>
@@ -31,4 +31,5 @@
     <string name="clear_history">Очистить историю</string>
     <string name="notify_change">Уведомлять о смене провайдера</string>
     <string name="changes">Смена провайдера</string>
+    <string name="ping_address">Адрес для пинга (имя или имя:порт)</string>
 </resources>

@@ -22,7 +22,7 @@
     <string name="updated">Оновлено</string>
     <string name="vpn_hint">Увімкнено VPN, тому показано провайдера VPN-сервера. Щоб бачити свого, виключіть цей застосунок із VPN (роздільне тунелювання).</string>
     <string name="offline">Без зв’язку</string>
-    <string name="ping">Пінг: %1$s</string>
+    <string name="ping">Пінг %1$s: %2$s</string>
     <string name="ping_result">%1$d мс (%2$d–%3$d), втрачено %4$d із 4</string>
     <string name="no_answer">немає відповіді</string>
     <string name="ping_again">Повторити пінг</string>
@@ -31,4 +31,5 @@
     <string name="clear_history">Очистити історію</string>
     <string name="notify_change">Сповіщати про зміну провайдера</string>
     <string name="changes">Зміна провайдера</string>
+    <string name="ping_address">Адреса для пінгу (ім’я або ім’я:порт)</string>
 </resources>
