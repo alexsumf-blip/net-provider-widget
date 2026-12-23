@@ -50,7 +50,7 @@ class Details {
         return d;
     }
 
-    // Уровень сигнала 0…4 для палок на виджете, -1 — неизвестен
+    // Уровень сигнала 0…4 для значка на виджете, -1 — неизвестен
     static int level(Context c, NetworkCapabilities n) {
         try {
             if (n.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {

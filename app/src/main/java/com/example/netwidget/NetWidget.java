@@ -44,45 +44,50 @@ public class NetWidget extends AppWidgetProvider {
             R.id.info_o3, R.id.info_o4, R.id.info};
     private static final int[] TYPE = {R.id.type_o1, R.id.type_o2,
             R.id.type_o3, R.id.type_o4, R.id.type};
-    private static final int[] BARS = {R.id.bars_o1, R.id.bars_o2,
-            R.id.bars_o3, R.id.bars_o4, R.id.bars};
-    private static final int[] LEVELS = {R.drawable.ic_bars0, R.drawable.ic_bars1,
+    // Значки с уровнем сигнала 0…4: один на каждый тип подключения
+    private static final int[] WIFI = {R.drawable.ic_wifi0, R.drawable.ic_wifi1,
+            R.drawable.ic_wifi2, R.drawable.ic_wifi3, R.drawable.ic_wifi4};
+    private static final int[] CELL = {R.drawable.ic_bars0, R.drawable.ic_bars1,
             R.drawable.ic_bars2, R.drawable.ic_bars3, R.drawable.ic_bars4};
+    private static final int[] VPN = {R.drawable.ic_vpn0, R.drawable.ic_vpn1,
+            R.drawable.ic_vpn2, R.drawable.ic_vpn3, R.drawable.ic_vpn4};
     // Что сейчас нарисовано, чтобы не перерисовывать без изменений
-    private static volatile String shownSignal = "";
+    private static volatile int shownIcon;
 
-    // Только палки: сигнал меняется часто, а провайдера заново спрашивать незачем
+    // Только значок подключения: сигнал меняется часто, а провайдера заново спрашивать незачем
     static void updateSignal(Context c) {
         ConnectivityManager cm = c.getSystemService(ConnectivityManager.class);
         NetworkCapabilities n = cm.getNetworkCapabilities(cm.getActiveNetwork());
         if (n == null) return;
-        int level = Details.level(c, n);
-        if (signalKey(n, level).equals(shownSignal)) return;
+        int icon = levelIcon(n, Details.level(c, n));
+        if (icon == shownIcon) return;
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget);
-        signal(v, n, level);
+        showType(v, icon);
         AppWidgetManager manager = AppWidgetManager.getInstance(c);
         manager.partiallyUpdateAppWidget(
                 manager.getAppWidgetIds(new ComponentName(c, NetWidget.class)), v);
     }
 
-    // На мобильной сети без VPN палки заменяют значок подключения
-    private static boolean barsOnly(NetworkCapabilities n, int level) {
-        return level >= 0 && n.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
-                && !n.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
-                && !n.hasTransport(NetworkCapabilities.TRANSPORT_VPN);
-    }
-
-    private static String signalKey(NetworkCapabilities n, int level) {
-        return level + " " + barsOnly(n, level);
-    }
-
-    private static void signal(RemoteViews v, NetworkCapabilities n, int level) {
-        for (int id : BARS) {
-            if (level >= 0) v.setImageViewResource(id, LEVELS[level]);
-            v.setViewVisibility(id, level >= 0 ? View.VISIBLE : View.GONE);
+    // Без известного уровня остаётся обычный значок
+    private static int levelIcon(NetworkCapabilities n, int level) {
+        if (n.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
+            return level < 0 ? R.drawable.ic_vpn : VPN[level];
         }
-        for (int id : TYPE) v.setViewVisibility(id, barsOnly(n, level) ? View.GONE : View.VISIBLE);
-        shownSignal = signalKey(n, level);
+        if (n.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+            return level < 0 ? R.drawable.ic_wifi : WIFI[level];
+        }
+        if (n.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) {
+            return level < 0 ? R.drawable.ic_cell : CELL[level];
+        }
+        return R.drawable.ic_net;
+    }
+
+    private static void showType(RemoteViews v, int icon) {
+        for (int id : TYPE) {
+            v.setImageViewResource(id, icon);
+            v.setViewVisibility(id, View.VISIBLE);
+        }
+        shownIcon = icon;
     }
 
     @Override
@@ -294,17 +299,13 @@ public class NetWidget extends AppWidgetProvider {
         else v.setImageViewResource(R.id.icon, fallback);
         for (int id : TITLE) v.setTextViewText(id, title);
         for (int id : SUBTITLE) v.setTextViewText(id, subtitle);
-        for (int id : TYPE) {
-            if (type != 0) v.setImageViewResource(id, type);
-            v.setViewVisibility(id, type != 0 ? View.VISIBLE : View.GONE);
-        }
         ConnectivityManager cm = c.getSystemService(ConnectivityManager.class);
         NetworkCapabilities n = cm.getNetworkCapabilities(cm.getActiveNetwork());
         if (n != null && type != 0) {
-            signal(v, n, Details.level(c, n));
+            showType(v, levelIcon(n, Details.level(c, n)));
         } else {
-            for (int id : BARS) v.setViewVisibility(id, View.GONE);
-            shownSignal = "";
+            for (int id : TYPE) v.setViewVisibility(id, View.GONE);
+            shownIcon = 0;
         }
         v.setOnClickPendingIntent(R.id.root, PendingIntent.getActivity(c, 0,
                 new Intent(c, MainActivity.class),

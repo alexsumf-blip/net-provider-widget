@@ -65,7 +65,7 @@ public class NetService extends Service {
         }
     };
 
-    // Палки сигнала проверяются отдельно и чаще: это не требует сети
+    // Уровень сигнала проверяется отдельно и чаще: это не требует интернета
     private final Runnable signal = new Runnable() {
         @Override
         public void run() {
