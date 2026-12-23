@@ -65,11 +65,20 @@ public class NetService extends Service {
         }
     };
 
+    // Палки сигнала проверяются отдельно и чаще: это не требует сети
+    private final Runnable signal = new Runnable() {
+        @Override
+        public void run() {
+            NetWidget.updateSignal(NetService.this);
+            handler.postDelayed(this, 10_000);
+        }
+    };
+
     private final BroadcastReceiver screen = new BroadcastReceiver() {
         @Override
         public void onReceive(Context c, Intent i) {
             if (Intent.ACTION_SCREEN_ON.equals(i.getAction())) schedule();
-            else handler.removeCallbacks(timer);
+            else stopTimers();
         }
     };
 
@@ -78,8 +87,16 @@ public class NetService extends Service {
     }
 
     private void schedule() {
+        stopTimers();
+        if (getSystemService(PowerManager.class).isInteractive()) {
+            handler.post(timer);
+            handler.post(signal);
+        }
+    }
+
+    private void stopTimers() {
         handler.removeCallbacks(timer);
-        if (getSystemService(PowerManager.class).isInteractive()) handler.post(timer);
+        handler.removeCallbacks(signal);
     }
 
     static boolean hasWidgets(Context c) {
@@ -160,7 +177,7 @@ public class NetService extends Service {
     public void onDestroy() {
         manager.unregisterNetworkCallback(callback);
         unregisterReceiver(screen);
-        handler.removeCallbacks(timer);
+        stopTimers();
         super.onDestroy();
     }
 

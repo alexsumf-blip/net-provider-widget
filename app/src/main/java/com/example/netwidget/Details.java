@@ -1,5 +1,6 @@
 package com.example.netwidget;
 
+import android.annotation.TargetApi;
 import android.content.Context;
 import android.net.ConnectivityManager;
 import android.net.LinkAddress;
@@ -49,25 +50,56 @@ class Details {
         return d;
     }
 
-    // Связь телефона с роутером или вышкой, а не качество канала провайдера
-    private static String signal(Context c, NetworkCapabilities n) {
-        if (n.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
-            WifiManager wifi = c.getApplicationContext().getSystemService(WifiManager.class);
-            int rssi = wifi.getConnectionInfo().getRssi();
-            if (rssi <= -127 || rssi >= 0) return "";
-            // 0…4 по привычной шкале: -55 дБм и лучше — максимум, -100 и хуже — ноль
-            int level = Math.max(0, Math.min(4, (rssi + 100) * 4 / 45));
-            return c.getString(R.string.signal_value, level, rssi);
+    // Уровень сигнала 0…4 для палок на виджете, -1 — неизвестен
+    static int level(Context c, NetworkCapabilities n) {
+        try {
+            if (n.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+                int rssi = rssi(c);
+                return rssi <= -127 || rssi >= 0 ? -1 : wifiLevel(rssi);
+            }
+            if (n.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+                    && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                SignalStrength strength = cellStrength(c);
+                return strength == null ? -1 : strength.getLevel();
+            }
+        } catch (RuntimeException ignored) {
+            // некоторые прошивки не дают читать уровень сигнала
         }
-        if (!n.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
-                || Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return "";
+        return -1;
+    }
+
+    private static int rssi(Context c) {
+        return c.getApplicationContext().getSystemService(WifiManager.class)
+                .getConnectionInfo().getRssi();
+    }
+
+    // Привычная шкала: -55 дБм и лучше — максимум, -100 и хуже — ноль
+    private static int wifiLevel(int rssi) {
+        return Math.max(0, Math.min(4, (rssi + 100) * 4 / 45));
+    }
+
+    @TargetApi(Build.VERSION_CODES.P)
+    private static SignalStrength cellStrength(Context c) {
         TelephonyManager phone = c.getSystemService(TelephonyManager.class);
-        if (phone == null) return "";
+        if (phone == null) return null;
         int sim = SubscriptionManager.getDefaultDataSubscriptionId();
         if (sim != SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
             phone = phone.createForSubscriptionId(sim);
         }
-        SignalStrength strength = phone.getSignalStrength();
+        return phone.getSignalStrength();
+    }
+
+    // Связь телефона с роутером или вышкой, а не качество канала провайдера
+    private static String signal(Context c, NetworkCapabilities n) {
+        if (n.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+            int rssi = rssi(c);
+            if (rssi <= -127 || rssi >= 0) return "";
+            int level = wifiLevel(rssi);
+            return c.getString(R.string.signal_value, level, rssi);
+        }
+        if (!n.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+                || Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return "";
+        SignalStrength strength = cellStrength(c);
         if (strength == null) return "";
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             for (CellSignalStrength cell : strength.getCellSignalStrengths()) {
